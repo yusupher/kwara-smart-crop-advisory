@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KwaraFarm – Climate‑Smart Agriculture Advisor (Live Satellite)</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --earth:#1a1208; --soil:#2d1f0a; --clay:#6b3a1f; --harvest:#c8860a;
+    --gold:#e8a820; --lime:#7ab648; --green:#2d6a1f; --sky:#4a9eca;
+    --cream:#f5f0e8; --parchment:#ede4d0; --mist:#f9f6f0;
+    --text:#1a1208; --sub:#5c4a2a; --border:#d4c4a0;
+    --r:12px; --shadow:0 4px 24px rgba(26,18,8,.12);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'DM Sans', sans-serif; background: var(--mist); color: var(--text); min-height: 100vh; overflow-x: hidden; }
+
+  /* Hero section */
+  .hero {
+    background: linear-gradient(135deg, var(--earth) 0%, var(--soil) 40%, var(--green) 100%);
+    padding: 48px 24px 56px; position: relative; overflow: hidden;
+  }
+  .hero-inner { max-width: 1100px; margin: 0 auto; position: relative; }
+  .hero-badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: rgba(232,168,32,0.15); border: 1px solid rgba(232,168,32,0.35);
+    color: var(--gold); font-size: 12px; font-weight: 600; letter-spacing: 0.08em;
+    text-transform: uppercase; padding: 6px 14px; border-radius: 50px; margin-bottom: 20px;
+  }
+  .hero h1 {
+    font-family: 'Playfair Display', serif; font-size: clamp(2rem,5vw,3.4rem);
+    font-weight: 900; color: #fff; line-height: 1.1; margin-bottom: 12px;
+  }
+  .hero h1 span { color: var(--gold); }
+  .hero p { color: rgba(255,255,255,0.65); font-size: 1.05rem; max-width: 560px; margin-bottom: 32px; line-height: 1.6; }
+  .hero-stats { display: flex; gap: 32px; flex-wrap: wrap; }
+  .stat { color: rgba(255,255,255,0.8); }
+  .stat strong { display: block; font-family: 'DM Mono', monospace; font-size: 1.5rem; color: var(--gold); }
+  .stat span { font-size: 0.8rem; opacity: 0.7; text-transform: uppercase; letter-spacing: 0.06em; }
+
+  /* Main layout */
+  .container { max-width: 1300px; margin: 0 auto; padding: 40px 20px; }
+  .advisor-grid { display: grid; grid-template-columns: 340px 1fr; gap: 24px; align-items: start; }
+  @media (max-width: 800px) { .advisor-grid { grid-template-columns: 1fr; } }
+
+  /* Panels */
+  .panel { background: #fff; border-radius: var(--r); border: 1px solid var(--border); box-shadow: var(--shadow); overflow: hidden; }
+  .panel-header { background: var(--earth); color: #fff; padding: 18px 20px; display: flex; align-items: center; gap: 10px; }
+  .panel-header h3 { font-family: 'Playfair Display', serif; font-size: 1.1rem; }
+  .panel-body { padding: 20px; }
+
+  /* Form elements */
+  label { display: block; font-size: 0.8rem; font-weight: 600; color: var(--sub); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; margin-top: 16px; }
+  label:first-child { margin-top: 0; }
+  select, input[type=range] {
+    width: 100%; padding: 10px 14px; border-radius: 8px; border: 1.5px solid var(--border);
+    font-family: 'DM Sans', sans-serif; font-size: 0.95rem; color: var(--text);
+    background: var(--mist); outline: none;
+  }
+  .range-val { font-family: 'DM Mono', monospace; font-size: 0.9rem; color: var(--harvest); font-weight: 600; text-align: right; margin-top: 2px; }
+  .checkbox-group { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+  .checkbox-group label {
+    display: flex; align-items: center; gap: 10px; margin-top: 0;
+    font-size: 0.88rem; text-transform: none; color: var(--text);
+    cursor: pointer; padding: 8px 10px; border-radius: 8px;
+  }
+  .checkbox-group label:hover { background: var(--parchment); }
+  .btn-advise {
+    width: 100%; margin-top: 20px; padding: 14px;
+    background: linear-gradient(135deg, var(--harvest), var(--gold));
+    border: none; border-radius: 10px; color: var(--earth);
+    font-weight: 700; cursor: pointer; transition: transform 0.15s;
+    box-shadow: 0 4px 16px rgba(200,134,10,0.35);
+  }
+  .btn-advise:hover { transform: translateY(-2px); }
+
+  /* GEE iframe */
+  #gee-iframe {
+    width: 100%; height: 500px; border: 2px solid var(--border);
+    border-radius: var(--r); background: #1a3320;
+  }
+
+  /* Results cards (identical to original HTML) */
+  .results { display: flex; flex-direction: column; gap: 20px; margin-top: 20px; }
+  .result-card {
+    background: #fff; border-radius: var(--r); border: 1px solid var(--border);
+    box-shadow: var(--shadow); overflow: hidden; animation: slideUp 0.4s ease both;
+  }
+  @keyframes slideUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+  .card-header { display: flex; align-items: center; gap: 14px; padding: 16px 20px; border-bottom: 1px solid var(--parchment); }
+  .card-icon { width: 42px; height: 42px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 1.3rem; }
+  .card-title { font-family: 'Playfair Display', serif; font-size: 1.05rem; font-weight: 700; }
+  .card-sub { font-size: 0.8rem; color: var(--sub); margin-top: 2px; }
+  .card-body { padding: 20px; }
+
+  .cal-grid { display: grid; grid-template-columns: repeat(12,1fr); gap: 3px; margin-top: 12px; }
+  .cal-month { text-align: center; font-size: 0.65rem; font-family: 'DM Mono', monospace; font-weight: 600; color: var(--sub); padding: 3px 0; }
+  .cal-bar { height: 20px; border-radius: 4px; transition: transform 0.2s; cursor: default; }
+  .cal-bar:hover { transform: scaleY(1.2); }
+  .cal-legend { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 10px; }
+  .leg-item { display: flex; align-items: center; gap: 6px; font-size: 0.78rem; color: var(--sub); }
+  .leg-dot { width: 12px; height: 12px; border-radius: 3px; }
+
+  .crop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px,1fr)); gap: 12px; }
+  .crop-tile {
+    border: 1.5px solid var(--border); border-radius: 10px; padding: 14px;
+    transition: border-color 0.2s, transform 0.2s; cursor: default; background: var(--mist);
+  }
+  .crop-tile:hover { border-color: var(--harvest); transform: translateY(-2px); }
+  .crop-name { font-weight: 700; font-size: 0.95rem; margin-bottom: 4px; }
+  .crop-variety { font-size: 0.78rem; color: var(--sub); font-style: italic; margin-bottom: 8px; }
+  .crop-yield { font-family: 'DM Mono', monospace; font-size: 0.85rem; color: var(--green); font-weight: 600; }
+  .crop-fert { font-size: 0.75rem; color: var(--clay); margin-top: 3px; }
+  .priority-badge {
+    display: inline-block; font-size: 0.65rem; font-weight: 700; letter-spacing: 0.05em;
+    text-transform: uppercase; padding: 2px 7px; border-radius: 50px; margin-bottom: 6px;
+  }
+  .p-high { background: #dcfce7; color: #166534; }
+  .p-med { background: #fef9c3; color: #854d0e; }
+  .p-low { background: #fee2e2; color: #991b1b; }
+
+  .risk-row { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+  .risk-label { width: 120px; font-size: 0.82rem; color: var(--sub); flex-shrink: 0; }
+  .risk-bar-wrap { flex: 1; background: var(--parchment); border-radius: 50px; height: 10px; overflow: hidden; }
+  .risk-bar { height: 100%; border-radius: 50px; transition: width 1s ease; }
+  .risk-val { width: 40px; font-family: 'DM Mono', monospace; font-size: 0.8rem; font-weight: 600; text-align: right; flex-shrink: 0; }
+
+  .alert-box {
+    border-radius: 10px; padding: 14px 16px; font-size: 0.88rem; line-height: 1.6; margin-bottom: 12px;
+    display: flex; gap: 12px; align-items: flex-start;
+  }
+  .alert-box .icon { font-size: 1.1rem; margin-top: 1px; flex-shrink: 0; }
+  .alert-warn { background: #fef3c7; border: 1px solid #fbbf24; color: #78350f; }
+  .alert-good { background: #dcfce7; border: 1px solid #4ade80; color: #14532d; }
+  .alert-info { background: #dbeafe; border: 1px solid #60a5fa; color: #1e3a5f; }
+
+  .ai-text { font-size: 0.92rem; line-height: 1.75; white-space: pre-wrap; }
+  .thinking { display: flex; align-items: center; gap: 10px; padding: 24px; color: var(--sub); font-size: 0.9rem; }
+  .dots span { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--harvest); margin: 0 2px; animation: bounce 1.2s infinite; }
+  .dots span:nth-child(2) { animation-delay: 0.2s; }
+  @keyframes bounce { 0%,80%,100% { transform: translateY(0); } 40% { transform: translateY(-8px); } }
+
+  .empty-state { text-align: center; padding: 60px 20px; color: var(--sub); }
+  .empty-state .big-icon { font-size: 3rem; margin-bottom: 16px; opacity: 0.4; }
+  .section-label {
+    font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em;
+    color: var(--sub); margin-bottom: 12px; display: flex; align-items: center; gap: 8px;
+  }
+  .section-label::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+  table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+  th, td { padding: 8px 12px; text-align: left; }
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <div class="hero-inner">
+    <div class="hero-badge">🌾 Kwara State Agricultural Advisory System</div>
+    <h1>Farm Smarter<br/>with <span>Climate Intelligence</span></h1>
+    <p>Satellite‑driven planting advice tailored to every LGA in Kwara State — optimal crop selection, planting windows, soil management & fertilizer guidance.</p>
+    <div class="hero-stats">
+      <div class="stat"><strong>16</strong><span>LGAs Covered</span></div>
+      <div class="stat"><strong>25+</strong><span>Crop Varieties</span></div>
+      <div class="stat"><strong>5</strong><span>Agroecology Zones</span></div>
+      <div class="stat"><strong>Live</strong><span>Satellite Data</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="container">
+  <div class="advisor-grid">
+
+    <!-- LEFT: Control panel (farm profile) -->
+    <div>
+      <div class="panel">
+        <div class="panel-header"><span>🗺️</span><h3>Your Farm Profile</h3></div>
+        <div class="panel-body">
+          <label>LGA / Location</label>
+          <select id="lga">
+            <option value="">— Select LGA —</option>
+            <option value="Ilorin East">Ilorin East</option>
+            <option value="Ilorin West">Ilorin West</option>
+            <option value="Ilorin South">Ilorin South</option>
+            <option value="Moro">Moro</option>
+            <option value="Asa">Asa</option>
+            <option value="Kaiama">Kaiama</option>
+            <option value="Baruten">Baruten</option>
+            <option value="Ekiti (Kwara)">Ekiti (Kwara)</option>
+            <option value="Irepodun">Irepodun</option>
+            <option value="Isin">Isin</option>
+            <option value="Oke-Ero">Oke-Ero</option>
+            <option value="Offa">Offa</option>
+            <option value="Oyun">Oyun</option>
+            <option value="Patigi">Patigi</option>
+            <option value="Edu">Edu</option>
+            <option value="Kaima">Kaima</option>
+          </select>
+
+          <label>Current Month</label>
+          <select id="month">
+            <option value="1">January</option><option value="2">February</option>
+            <option value="3">March</option><option value="4">April</option>
+            <option value="5">May</option><option value="6">June</option>
+            <option value="7">July</option><option value="8">August</option>
+            <option value="9">September</option><option value="10">October</option>
+            <option value="11">November</option><option value="12">December</option>
+          </select>
+
+          <label>Farm Size (hectares): <span class="range-val" id="farm-size-val">2 ha</span></label>
+          <input type="range" id="farm-size" min="0.5" max="50" step="0.5" value="2" oninput="document.getElementById('farm-size-val').textContent=this.value+' ha'">
+
+          <label>Soil Type (if known)</label>
+          <select id="soil">
+            <option value="unknown">Not Sure / Mixed</option>
+            <option value="Alfisol">Alfisol (Sandy-Loam)</option>
+            <option value="Ultisol">Ultisol (Leached/Acidic)</option>
+            <option value="Fluvisol">Fluvisol (Riverine/Alluvial)</option>
+            <option value="Entisol">Entisol (Sandy/Shallow)</option>
+            <option value="Vertisol">Vertisol (Heavy Clay)</option>
+            <option value="Gleysol">Gleysol (Waterlogged)</option>
+          </select>
+
+          <label>Water Source</label>
+          <select id="water">
+            <option value="rainfed">Rain-fed Only</option>
+            <option value="irrigation">Irrigation Available</option>
+            <option value="riverine">Riverine/Flood Plain</option>
+          </select>
+
+          <label>Farming Goal</label>
+          <select id="goal">
+            <option value="food_security">Food Security / Subsistence</option>
+            <option value="commercial">Commercial / Market</option>
+            <option value="mixed">Mixed (Home + Market)</option>
+            <option value="export">Export / Processing</option>
+          </select>
+
+          <label>What Advice Do You Need?</label>
+          <div class="checkbox-group">
+            <label><input type="checkbox" id="chk-plant" checked> 🗓️ When to plant</label>
+            <label><input type="checkbox" id="chk-crop" checked> 🌱 What crops to grow</label>
+            <label><input type="checkbox" id="chk-fert" checked> 🧪 Fertilizer plan</label>
+            <label><input type="checkbox" id="chk-risk" checked> ⚠️ Climate risk assessment</label>
+            <label><input type="checkbox" id="chk-yield"> 📈 Yield & profit estimate</label>
+          </div>
+
+          <label>Any Specific Concern?</label>
+          <select id="concern">
+            <option value="none">No specific concern</option>
+            <option value="drought">Drought / Dry spell risk</option>
+            <option value="flooding">Flooding risk</option>
+            <option value="low_yield">Low yields from previous season</option>
+            <option value="pest">Pest & disease pressure</option>
+            <option value="soil_acidity">Soil acidity / poor soil</option>
+            <option value="market">Market access / price</option>
+          </select>
+
+          <button class="btn-advise" id="manual-advise-btn">🤖 Use LGA & Farm Data</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: GEE Map + Results -->
+    <div>
+      <div class="panel" style="margin-bottom: 20px;">
+        <div class="panel-header"><span>🗺️</span><h3>Satellite Climate Map (Click anywhere)</h3></div>
+        <div class="panel-body" style="padding: 0;">
+          <iframe id="gee-iframe" src="https://kwara_app.users.earthengine.app/view/kwara-smart-crop" allow="geolocation"></iframe>
+        </div>
+      </div>
+      <div class="results" id="results">
+        <div class="panel" style="border:2px dashed var(--border); box-shadow:none; background:transparent;">
+          <div class="empty-state">
+            <div class="big-icon">🌍</div>
+            <p>Click on the map above to get real satellite rainfall & temperature data, then see personalised crop advice.</p>
+            <p style="margin-top:8px;">Or use the LGA dropdown and click "Use LGA & Farm Data".</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ==================== COMPLETE CROP DATABASE (same as your original HTML) ====================
+const cropDB = {
+  "Ilorin East": {
+    zone: "Peri-urban / Riverine", rainfall: [1100,1400], soilTypes: ["Alfisol","Gleysol"],
+    season1: [3,4,5], season2: [8,9], drySeasonCrops: ["Tomato","Onion","Pepper","Leafy Veg"],
+    crops: [
+      {name:"Maize",variety:"SAMMAZ15",soil:"Alfisol",minPH:5.5,maxPH:6.5,minRain:800,maxRain:1500,minTemp:24,maxTemp:32,fertilizer:"NPK 15-15-15",rate:"300 kg/ha + 100 kg/ha Urea",yield:4.0,priority:"high",months:[3,4,8,9]},
+      {name:"Rice",variety:"FARO 44",soil:"Gleysol",minPH:5.5,maxPH:7.0,minRain:1000,maxRain:2000,minTemp:22,maxTemp:32,fertilizer:"NPK 20-10-10 + Urea",rate:"200 kg/ha + 100 kg/ha",yield:4.5,priority:"high",months:[5,6]},
+      {name:"Cassava",variety:"TMS 30572",soil:"Alfisol",minPH:5.0,maxPH:6.5,minRain:750,maxRain:1400,minTemp:22,maxTemp:34,fertilizer:"Organic + NPK 15-15-15",rate:"5 t/ha organic + 200 kg/ha",yield:18.0,priority:"high",months:[3,4,5]},
+      {name:"Cowpea",variety:"IT99K-573-2-1",soil:"Alfisol",minPH:5.5,maxPH:7.0,minRain:600,maxRain:1200,minTemp:24,maxTemp:35,fertilizer:"SSP only",rate:"150 kg/ha SSP",yield:1.5,priority:"med",months:[4,5,9]},
+      {name:"Tomato",variety:"F1 Hybrid",soil:"Loam",minPH:6.0,maxPH:7.0,minRain:700,maxRain:1200,minTemp:20,maxTemp:30,fertilizer:"NPK 15-15-15 + CAN",rate:"200 kg/ha + foliar",yield:15.0,priority:"high",months:[11,12,1,2]}
+    ]
+  },
+  "Ilorin West": {
+    zone: "Urban Fringe", rainfall: [1000,1300], soilTypes: ["Alfisol","Sandy loam"],
+    season1: [3,4,5], season2: [8,9], drySeasonCrops: ["Leafy Vegetables","Pepper"],
+    crops: [
+      {name:"Maize",variety:"SAMMAZ52",soil:"Alfisol",minPH:5.5,maxPH:6.5,minRain:800,maxRain:1500,minTemp:24,maxTemp:32,fertilizer:"NPK 15-15-15 + Urea",rate:"300 kg/ha + 100 kg/ha",yield:4.5,priority:"high",months:[3,4,8,9]},
+      {name:"Yam",variety:"Puna (White Yam)",soil:"Alfisol",minPH:5.5,maxPH:6.5,minRain:900,maxRain:1500,minTemp:22,maxTemp:32,fertilizer:"Organic manure + NPK",rate:"10 t/ha FYM + 200 kg/ha",yield:15.0,priority:"high",months:[3,4]},
+      {name:"Sorghum",variety:"SAMSORG 40",soil:"Alfisol",minPH:5.5,maxPH:7.5,minRain:500,maxRain:1000,minTemp:24,maxTemp:38,fertilizer:"NPK 15-15-15",rate:"150 kg/ha",yield:3.0,priority:"med",months:[5,6,9]},
+      {name:"Groundnut",variety:"SAMNUT 22",soil:"Sandy loam",minPH:5.5,maxPH:7.0,minRain:600,maxRain:1100,minTemp:22,maxTemp:34,fertilizer:"SSP",rate:"200 kg/ha SSP",yield:1.8,priority:"med",months:[5,6]},
+      {name:"Leafy Vegetables",variety:"Amaranth/Tete",soil:"Loam",minPH:6.0,maxPH:7.0,minRain:600,maxRain:1200,minTemp:22,maxTemp:30,fertilizer:"NPK + Poultry manure",rate:"150 kg/ha + 3 t/ha",yield:8.0,priority:"high",months:[1,2,11,12]}
+    ]
+  },
+  "Ilorin South": {
+    zone: "Southern Guinea Savanna", rainfall: [1100,1450], soilTypes: ["Alfisol","Ultisol"],
+    season1: [3,4,5], season2: [8,9], drySeasonCrops: ["Sweet Potato","Vegetables"],
+    crops: [
+      {name:"Maize",variety:"SAMMAZ29",soil:"Alfisol",minPH:5.5,maxPH:6.5,minRain:850,maxRain:1400,minTemp:24,maxTemp:32,fertilizer:"NPK 15-15-15 + Urea",rate:"300 kg/ha + 100 kg/ha",yield:3.8,priority:"high",months:[3,4,8,9]},
+      {name:"Cassava",variety:"TMS I 92/0067",soil:"Ultisol",minPH:5.0,maxPH:6.5,minRain:700,maxRain:1300,minTemp:22,maxTemp:34,fertilizer:"Organic + NPK",rate:"5 t/ha organic + 200 kg/ha",yield:20.0,priority:"high",months:[3,4,5]},
+      {name:"Soybean",variety:"TGX 1448-2E",soil:"Alfisol",minPH:6.0,maxPH:7.0,minRain:700,maxRain:1200,minTemp:22,maxTemp:32,fertilizer:"Rhizobium + P",rate:"Inoculant + 100 kg/ha SSP",yield:2.5,priority:"high",months:[5,6]},
+      {name:"Yam",variety:"Yellow Yam",soil:"Alfisol",minPH:5.5,maxPH:6.5,minRain:900,maxRain:1500,minTemp:24,maxTemp:32,fertilizer:"Organic manure",rate:"10 t/ha FYM",yield:12.0,priority:"med",months:[3,4]},
+      {name:"Sweet Potato",variety:"Ex-Igbariam",soil:"Sandy loam",minPH:5.5,maxPH:6.5,minRain:750,maxRain:1200,minTemp:22,maxTemp:30,fertilizer:"NPK 15-15-15",rate:"200 kg/ha",yield:10.0,priority:"med",months:[9,10]}
+    ]
+  },
+  "Moro": {
+    zone: "Northern Guinea Savanna", rainfall: [900,1200], soilTypes: ["Alfisol","Gleysol"],
+    season1: [4,5], season2: [8,9], drySeasonCrops: ["Onion","Tomato"],
+    crops: [
+      {name:"Maize",variety:"SAMMAZ15",soil:"Alfisol",minPH:5.5,maxPH:6.5,minRain:800,maxRain:1500,minTemp:24,maxTemp:33,fertilizer:"NPK 15-15-15 + Urea",rate:"300 kg/ha + 100 kg/ha",yield:3.5,priority:"high",months:[4,5]},
+      {name:"Rice",variety:"NERICA L-34",soil:"Gleysol",minPH:5.5,maxPH:7.0,minRain:1000,maxRain:1800,minTemp:22,maxTemp:32,fertilizer:"NPK 20-10-10 + Urea",rate:"200 kg/ha + 100 kg/ha",yield:4.0,priority:"high",months:[5,6]},
+      {name:"Sorghum",variety:"SAMSORG 14",soil:"Alfisol",minPH:5.5,maxPH:7.5,minRain:450,maxRain:900,minTemp:24,maxTemp:38,fertilizer:"NPK 15-15-15",rate:"150 kg/ha",yield:2.8,priority:"med",months:[5,6]},
+      {name:"Cowpea",variety:"SAMPEA 7",soil:"Sandy loam",minPH:5.5,maxPH:7.0,minRain:500,maxRain:1000,minTemp:24,maxTemp:36,fertilizer:"SSP only",rate:"150 kg/ha SSP",yield:1.5,priority:"med",months:[6,7]},
+      {name:"Cassava",variety:"TMS 98/0581",soil:"Alfisol",minPH:5.0,maxPH:6.5,minRain:700,maxRain:1300,minTemp:22,maxTemp:34,fertilizer:"Organic + NPK",rate:"5 t/ha organic + 200 kg/ha",yield:18.0,priority:"high",months:[4,5]}
+    ]
+  },
+  "Asa": {
+    zone: "Northern Guinea Savanna", rainfall: [850,1150], soilTypes: ["Alfisol","Sandy loam"],
+    season1: [4,5], season2: [8,9], drySeasonCrops: ["Groundnut","Cowpea"],
+    crops: [
+      {name:"Maize",variety:"SAMMAZ52",soil:"Alfisol",minPH:5.5,maxPH:6.5,minRain:800,maxRain:1400,minTemp:24,maxTemp:33,fertilizer:"NPK 15-15-15 + Urea",rate:"300 kg/ha + 100 kg/ha",yield:3.5,priority:"high",months:[4,5]},
+      {name:"Groundnut",variety:"SAMNUT 24",soil:"Sandy loam",minPH:5.5,maxPH:7.0,minRain:600,maxRain:1100,minTemp:24,maxTemp:35,fertilizer:"SSP",rate:"200 kg/ha SSP",yield:2.0,priority:"high",months:[5,6]},
+      {name:"Sorghum",variety:"SAMSORG 40",soil:"Alfisol",minPH:5.5,maxPH:7.5,minRain:450,maxRain:900,minTemp:24,maxTemp:38,fertilizer:"NPK 15-15-15",rate:"150 kg/ha",yield:3.0,priority:"med",months:[5,6,9]},
+      {name:"Yam",variety:"Water Yam",soil:"Sandy loam",minPH:5.5,maxPH:6.5,minRain:900,maxRain:1500,minTemp:24,maxTemp:32,fertilizer:"Organic + NPK",rate:"8 t/ha organic + 200 kg/ha",yield:10.0,priority:"med",months:[3,4]},
+      {name:"Millet",variety:"Ex-Borno",soil:"Sandy loam",minPH:5.0,maxPH:7.0,minRain:400,maxRain:800,minTemp:26,maxTemp:38,fertilizer:"Low NPK",rate:"100 kg/ha NPK 15-15-15",yield:1.5,priority:"low",months:[5,6]}
+    ]
+  },
+  "Kaiama": {
+    zone: "Sudan / N. Guinea Savanna", rainfall: [700,1000], soilTypes: ["Alfisol","Entisol"],
+    season1: [5,6], season2: [], drySeasonCrops: [],
+    crops: [
+      {name:"Sorghum",variety:"SAMSORG 17",soil:"Alfisol",minPH:5.5,maxPH:7.5,minRain:400,maxRain:900,minTemp:26,maxTemp:40,fertilizer:"NPK 15-15-15",rate:"100 kg/ha",yield:2.5,priority:"high",months:[5,6]},
+      {name:"Millet",variety:"SOSAT-C88",soil:"Sandy/Entisol",minPH:5.0,maxPH:7.0,minRain:350,maxRain:750,minTemp:26,maxTemp:40,fertilizer:"Urea microdose",rate:"50 kg/ha Urea",yield:1.2,priority:"high",months:[5,6]},
+      {name:"Cowpea",variety:"IT97K-499-35",soil:"Sandy loam",minPH:5.5,maxPH:7.0,minRain:400,maxRain:850,minTemp:26,maxTemp:38,fertilizer:"SSP only",rate:"100 kg/ha SSP",yield:1.2,priority:"high",months:[6,7]},
+      {name:"Groundnut",variety:"SAMNUT 22",soil:"Sandy loam",minPH:5.5,maxPH:7.0,minRain:500,maxRain:1000,minTemp:26,maxTemp:36,fertilizer:"SSP",rate:"150 kg/ha SSP",yield:1.5,priority:"med",months:[5,6]},
+      {name:"Maize",variety:"SAMMAZ15",soil:"Alfisol",minPH:5.5,maxPH:6.5,minRain:700,maxRain:1200,minTemp:24,maxTemp:34,fertilizer:"NPK 15-15-15 + Urea",rate:"200 kg/ha + 100 kg/ha",yield:2.5,priority:"med",months:[5,6]}
+    ]
+  },
+  "Baruten": {
+    zone: "Sudan Savanna", rainfall: [600,900], soilTypes: ["Entisol","Sandy loam"],
+    season1: [5,6], season2: [], drySeasonCrops: [],
+    crops: [
+      {name:"Millet",variety:"SOSAT-C88",soil:"Entisol",minPH:5.0,maxPH:7.0,minRain:350,maxRain:750,minTemp:26,maxTemp:40,fertilizer:"Urea microdose",rate:"25–50 kg/ha Urea",yield:1.0,priority:"high",months:[5,6]},
+      {name:"Sorghum",variety:"SK 5912",soil:"Entisol",minPH:5.5,maxPH:7.5,minRain:400,maxRain:850,minTemp:26,maxTemp:40,fertilizer:"NPK 15-15-15",rate:"100 kg/ha",yield:2.0,priority:"high",months:[5,6]},
+      {name:"Cowpea",variety:"IT99K-573-1",soil:"Sandy loam",minPH:5.5,maxPH:7.0,minRain:400,maxRain:850,minTemp:26,maxTemp:38,fertilizer:"SSP",rate:"100 kg/ha SSP",yield:1.0,priority:"med",months:[6,7]},
+      {name:"Groundnut",variety:"SAMNUT 26",soil:"Sandy loam",minPH:5.5,maxPH:7.0,minRain:500,maxRain:1000,minTemp:26,maxTemp:36,fertilizer:"SSP",rate:"150 kg/ha SSP",yield:1.3,priority:"med",months:[5,6]},
+      {name:"Sesame",variety:"E8",soil:"Sandy loam",minPH:5.5,maxPH:7.5,minRain:500,maxRain:1000,minTemp:26,maxTemp:38,fertilizer:"Low NPK",rate:"100 kg/ha NPK",yield:0.8,priority:"med",months:[6,7]}
+    ]
+  },
+  "Patigi": {
+    zone: "Riverine / N. Guinea Savanna", rainfall: [1000,1400], soilTypes: ["Fluvisol","Alfisol"],
+    season1: [4,5], season2: [8,9], drySeasonCrops: ["Tomato","Onion","Pepper","Vegetables"],
+    crops: [
+      {name:"Rice",variety:"FARO 44",soil:"Fluvisol",minPH:5.5,maxPH:7.0,minRain:1000,maxRain:2000,minTemp:22,maxTemp:32,fertilizer:"NPK 20-10-10 + Urea",rate:"200 kg/ha + 100 kg/ha",yield:5.0,priority:"high",months:[5,6]},
+      {name:"Tomato",variety:"Tropimech",soil:"Sandy loam",minPH:6.0,maxPH:7.0,minRain:700,maxRain:1200,minTemp:22,maxTemp:30,fertilizer:"NPK + CAN + foliar",rate:"200 kg/ha + 150 kg/ha CAN",yield:20.0,priority:"high",months:[11,12,1,2]},
+      {name:"Onion",variety:"Red Creole",soil:"Sandy loam",minPH:6.0,maxPH:7.0,minRain:500,maxRain:1000,minTemp:20,maxTemp:35,fertilizer:"NPK + CAN",rate:"300 kg/ha + 200 kg/ha CAN",yield:15.0,priority:"high",months:[11,12,1]},
+      {name:"Maize",variety:"SAMMAZ15",soil:"Fluvisol",minPH:5.5,maxPH:6.5,minRain:800,maxRain:1500,minTemp:24,maxTemp:33,fertilizer:"NPK 15-15-15 + Urea",rate:"300 kg/ha + 100 kg/ha",yield:4.5,priority:"high",months:[4,5]},
+      {name:"Sorghum",variety:"SAMSORG 17",soil:"Alfisol",minPH:5.5,maxPH:7.5,minRain:450,maxRain:900,minTemp:24,maxTemp:38,fertilizer:"NPK 15-15-15",rate:"150 kg/ha",yield:2.8,priority:"med",months:[5,6]}
+    ]
+  },
+  "Edu": {
+    zone: "Riverine / N. Guinea Savanna", rainfall: [1000,1400], soilTypes: ["Fluvisol","Vertisol","Alfisol"],
+    season1: [4,5], season2: [8,9], drySeasonCrops: ["Tomato","Vegetables","Onion"],
+    crops: [
+      {name:"Rice",variety:"FARO 52",soil:"Fluvisol",minPH:5.5,maxPH:7.0,minRain:1000,maxRain:2000,minTemp:22,maxTemp:32,fertilizer:"NPK 20-10-10 + Urea",rate:"200 kg/ha + 100 kg/ha",yield:5.0,priority:"high",months:[5,6]},
+      {name:"Sugarcane",variety:"NCO 376",soil:"Fluvisol",minPH:6.0,maxPH:7.5,minRain:1500,maxRain:2500,minTemp:22,maxTemp:34,fertilizer:"NPK 20-10-10 + Urea",rate:"500 kg/ha + 200 kg/ha Urea",yield:60.0,priority:"high",months:[3,4]},
+      {name:"Maize",variety:"SAMMAZ52",soil:"Alfisol",minPH:5.5,maxPH:6.5,minRain:800,maxRain:1500,minTemp:24,maxTemp:33,fertilizer:"NPK 15-15-15 + Urea",rate:"300 kg/ha + 100 kg/ha",yield:4.5,priority:"high",months:[4,5]},
+      {name:"Sorghum",variety:"SAMSORG 14",soil:"Alfisol",minPH:5.5,maxPH:7.5,minRain:450,maxRain:900,minTemp:24,maxTemp:38,fertilizer:"NPK 15-15-15",rate:"150 kg/ha",yield:2.8,priority:"med",months:[5,6]},
+      {name:"Cowpea",variety:"SAMPEA 11",soil:"Sandy loam",minPH:5.5,maxPH:7.0,minRain:500,maxRain:1000,minTemp:24,maxTemp:36,fertilizer:"SSP",rate:"150 kg/ha SSP",yield:1.5,priority:"med",months:[8,9]}
+    ]
+  },
+  "Irepodun": {
+    zone: "Northern Guinea Savanna", rainfall: [950,1250], soilTypes: ["Alfisol","Gleysol"],
+    season1: [4,5], season2: [8,9], drySeasonCrops: ["Onion","Tomato"],
+    crops: [
+      {name:"Maize",variety:"SAMMAZ52",soil:"Alfisol",minPH:5.5,maxPH:6.5,minRain:800,maxRain:1500,minTemp:24,maxTemp:32,fertilizer:"NPK 15-15-15 + Urea",rate:"300 kg/ha + 100 kg/ha",yield:4.0,priority:"high",months:[4,5]},
+      {name:"Rice",variety:"FARO 52",soil:"Gleysol",minPH:5.5,maxPH:7.0,minRain:1000,maxRain:2000,minTemp:22,maxTemp:32,fertilizer:"NPK 20-10-10 + Urea",rate:"200 kg/ha + 100 kg/ha",yield:4.5,priority:"high",months:[5,6]},
+      {name:"Sorghum",variety:"SAMSORG 14",soil:"Alfisol",minPH:5.5,maxPH:7.5,minRain:450,maxRain:900,minTemp:24,maxTemp:38,fertilizer:"NPK 15-15-15",rate:"150 kg/ha",yield:2.8,priority:"med",months:[5,6]},
+      {name:"Yam",variety:"Yellow Yam",soil:"Alfisol",minPH:5.5,maxPH:6.5,minRain:900,maxRain:1500,minTemp:24,maxTemp:32,fertilizer:"Organic + NPK",rate:"10 t/ha organic + 200 kg/ha",yield:12.0,priority:"med",months:[3,4]},
+      {name:"Groundnut",variety:"SAMNUT 22",soil:"Sandy loam",minPH:5.5,maxPH:7.0,minRain:600,maxRain:1100,minTemp:24,maxTemp:35,fertilizer:"SSP",rate:"200 kg/ha SSP",yield:1.8,priority:"med",months:[5,6]}
+    ]
+  },
+  "Isin": {
+    zone: "Northern Guinea Savanna", rainfall: [950,1250], soilTypes: ["Alfisol","Sandy loam"],
+    season1: [3,4,5], season2: [8,9], drySeasonCrops: ["Vegetables"],
+    crops: [
+      {name:"Yam",variety:"White Yam (Puna)",soil:"Alfisol",minPH:5.5,maxPH:6.5,minRain:900,maxRain:1500,minTemp:24,maxTemp:32,fertilizer:"Organic manure",rate:"10 t/ha FYM",yield:12.0,priority:"high",months:[3,4]},
+      {name:"Cassava",variety:"TME 419",soil:"Alfisol",minPH:5.0,maxPH:6.5,minRain:700,maxRain:1300,minTemp:22,maxTemp:34,fertilizer:"Organic + NPK",rate:"5 t/ha organic + 200 kg/ha",yield:20.0,priority:"high",months:[3,4,5]},
+      {name:"Maize",variety:"SAMMAZ29",soil:"Alfisol",minPH:5.5,maxPH:6.5,minRain:800,maxRain:1400,minTemp:24,maxTemp:33,fertilizer:"NPK 15-15-15 + Urea",rate:"300 kg/ha + 100 kg/ha",yield:3.5,priority:"high",months:[4,5]},
+      {name:"Cowpea",variety:"IT99K-573-2-1",soil:"Sandy loam",minPH:5.5,maxPH:7.0,minRain:600,maxRain:1100,minTemp:24,maxTemp:36,fertilizer:"SSP",rate:"150 kg/ha SSP",yield:1.5,priority:"med",months:[6,7]},
+      {name:"Sorghum",variety:"SAMSORG 40",soil:"Alfisol",minPH:5.5,maxPH:7.5,minRain:500,maxRain:900,minTemp:24,maxTemp:38,fertilizer:"NPK 15-15-15",rate:"150 kg/ha",yield:2.5,priority:"med",months:[5,6]}
+    ]
+  },
+  "Oke-Ero": {
+    zone: "Northern Guinea Savanna", rainfall: [900,1200], soilTypes: ["Alfisol","Ultisol"],
+    season1: [4,5], season2: [8,9], drySeasonCrops: ["Vegetables"],
+    crops: [
+      {name:"Maize",variety:"SAMMAZ15",soil:"Alfisol",minPH:5.5,maxPH:6.5,minRain:800,maxRain:1400,minTemp:24,maxTemp:33,fertilizer:"NPK 15-15-15 + Urea",rate:"300 kg/ha + 100 kg/ha",yield:3.5,priority:"high",months:[4,5]},
+      {name:"Yam",variety:"Yellow Yam",soil:"Alfisol",minPH:5.5,maxPH:6.5,minRain:900,maxRain:1500,minTemp:24,maxTemp:32,fertilizer:"Organic + NPK",rate:"8 t/ha organic + 200 kg/ha",yield:10.0,priority:"high",months:[3,4]},
+      {name:"Cassava",variety:"TMS 30572",soil:"Ultisol",minPH:5.0,maxPH:6.5,minRain:700,maxRain:1300,minTemp:22,maxTemp:34,fertilizer:"Organic + NPK",rate:"5 t/ha organic + 200 kg/ha",yield:16.0,priority:"med",months:[4,5]},
+      {name:"Cowpea",variety:"SAMPEA 7",soil:"Sandy loam",minPH:5.5,maxPH:7.0,minRain:600,maxRain:1100,minTemp:24,maxTemp:36,fertilizer:"SSP",rate:"150 kg/ha SSP",yield:1.5,priority:"med",months:[6,7]},
+      {name:"Soybean",variety:"TGX 1740-2F",soil:"Alfisol",minPH:6.0,maxPH:7.0,minRain:700,maxRain:1200,minTemp:22,maxTemp:32,fertilizer:"Rhizobium + SSP",rate:"Inoculant + 100 kg/ha SSP",yield:2.0,priority:"med",months:[5,6]}
+    ]
+  },
+  "Offa": {
+    zone: "Southern Guinea Savanna", rainfall: [1100,1400], soilTypes: ["Alfisol","Ultisol"],
+    season1: [3,4,5], season2: [8,9], drySeasonCrops: ["Sweet Potato","Vegetables"],
+    crops: [
+      {name:"Maize",variety:"SAMMAZ52",soil:"Alfisol",minPH:5.5,maxPH:6.5,minRain:900,maxRain:1500,minTemp:24,maxTemp:32,fertilizer:"NPK 15-15-15 + Urea",rate:"300 kg/ha + 100 kg/ha",yield:4.0,priority:"high",months:[3,4,8,9]},
+      {name:"Cassava",variety:"TMS I 92/0067",soil:"Ultisol",minPH:5.0,maxPH:6.5,minRain:800,maxRain:1400,minTemp:22,maxTemp:34,fertilizer:"Organic + NPK",rate:"5 t/ha organic + 200 kg/ha",yield:20.0,priority:"high",months:[3,4,5]},
+      {name:"Yam",variety:"Water Yam",soil:"Sandy loam",minPH:5.5,maxPH:6.5,minRain:900,maxRain:1500,minTemp:24,maxTemp:32,fertilizer:"Organic + NPK",rate:"10 t/ha organic + 200 kg/ha",yield:12.0,priority:"high",months:[3,4]},
+      {name:"Cowpea",variety:"IT97K-499-35",soil:"Sandy loam",minPH:5.5,maxPH:7.0,minRain:700,maxRain:1200,minTemp:24,maxTemp:35,fertilizer:"SSP",rate:"150 kg/ha SSP",yield:1.8,priority:"med",months:[5,9]},
+      {name:"Soybean",variety:"TGX 1448-2E",soil:"Alfisol",minPH:6.0,maxPH:7.0,minRain:800,maxRain:1300,minTemp:22,maxTemp:32,fertilizer:"Rhizobium + SSP",rate:"Inoculant + 150 kg/ha SSP",yield:2.5,priority:"high",months:[5,6]}
+    ]
+  },
+  "Oyun": {
+    zone: "Southern Guinea Savanna", rainfall: [1100,1450], soilTypes: ["Alfisol","Gleysol","Ultisol"],
+    season1: [3,4,5], season2: [8,9], drySeasonCrops: ["Vegetables","Sweet Potato"],
+    crops: [
+      {name:"Maize",variety:"SAMMAZ29",soil:"Alfisol",minPH:5.5,maxPH:6.5,minRain:850,maxRain:1500,minTemp:24,maxTemp:32,fertilizer:"NPK 15-15-15 + Urea",rate:"300 kg/ha + 100 kg/ha",yield:3.8,priority:"high",months:[3,4,8,9]},
+      {name:"Rice",variety:"FARO 44",soil:"Gleysol",minPH:5.5,maxPH:7.0,minRain:1000,maxRain:1800,minTemp:22,maxTemp:32,fertilizer:"NPK 20-10-10 + Urea",rate:"200 kg/ha + 100 kg/ha",yield:4.0,priority:"high",months:[5,6]},
+      {name:"Cassava",variety:"TME 419",soil:"Ultisol",minPH:5.0,maxPH:6.5,minRain:800,maxRain:1400,minTemp:22,maxTemp:34,fertilizer:"Organic + NPK",rate:"5 t/ha organic + 200 kg/ha",yield:20.0,priority:"high",months:[3,4,5]},
+      {name:"Yam",variety:"White Yam",soil:"Alfisol",minPH:5.5,maxPH:6.5,minRain:900,maxRain:1500,minTemp:24,maxTemp:32,fertilizer:"Organic manure",rate:"10 t/ha FYM",yield:12.0,priority:"med",months:[3,4]},
+      {name:"Soybean",variety:"TGX 1740-2F",soil:"Alfisol",minPH:6.0,maxPH:7.0,minRain:800,maxRain:1300,minTemp:22,maxTemp:32,fertilizer:"Rhizobium + SSP",rate:"Inoculant + 150 kg/ha SSP",yield:2.5,priority:"high",months:[5,6]}
+    ]
+  },
+  "Ekiti (Kwara)": {
+    zone: "Northern Guinea Savanna", rainfall: [900,1200], soilTypes: ["Alfisol","Ultisol"],
+    season1: [3,4,5], season2: [8,9], drySeasonCrops: ["Vegetables"],
+    crops: [
+      {name:"Yam",variety:"White Yam (Efuru)",soil:"Alfisol",minPH:5.5,maxPH:6.5,minRain:900,maxRain:1500,minTemp:24,maxTemp:32,fertilizer:"Organic + NPK",rate:"10 t/ha FYM + 200 kg/ha",yield:12.0,priority:"high",months:[3,4]},
+      {name:"Cassava",variety:"TMS 30572",soil:"Alfisol",minPH:5.0,maxPH:6.5,minRain:700,maxRain:1300,minTemp:22,maxTemp:34,fertilizer:"Organic + NPK",rate:"5 t/ha organic + 200 kg/ha",yield:18.0,priority:"high",months:[3,4,5]},
+      {name:"Maize",variety:"SAMMAZ15",soil:"Alfisol",minPH:5.5,maxPH:6.5,minRain:800,maxRain:1400,minTemp:24,maxTemp:33,fertilizer:"NPK 15-15-15 + Urea",rate:"300 kg/ha + 100 kg/ha",yield:3.5,priority:"high",months:[4,5]},
+      {name:"Cowpea",variety:"SAMPEA 11",soil:"Alfisol",minPH:5.5,maxPH:7.0,minRain:600,maxRain:1100,minTemp:24,maxTemp:36,fertilizer:"SSP",rate:"150 kg/ha SSP",yield:1.5,priority:"med",months:[6,7]},
+      {name:"Sorghum",variety:"SAMSORG 40",soil:"Alfisol",minPH:5.5,maxPH:7.5,minRain:500,maxRain:1000,minTemp:24,maxTemp:38,fertilizer:"NPK 15-15-15",rate:"150 kg/ha",yield:2.8,priority:"med",months:[5,6]}
+    ]
+  },
+  "Kaima": {
+    zone: "Sudan / N. Guinea Savanna", rainfall: [700,1000], soilTypes: ["Alfisol","Sandy loam","Entisol"],
+    season1: [5,6], season2: [], drySeasonCrops: [],
+    crops: [
+      {name:"Cotton",variety:"SAMCOT 9",soil:"Alfisol",minPH:6.0,maxPH:7.5,minRain:700,maxRain:1200,minTemp:26,maxTemp:38,fertilizer:"NPK 15-15-15 + Urea",rate:"200 kg/ha + 100 kg/ha",yield:1.5,priority:"high",months:[5,6]},
+      {name:"Sorghum",variety:"SAMSORG 40",soil:"Alfisol",minPH:5.5,maxPH:7.5,minRain:400,maxRain:850,minTemp:26,maxTemp:40,fertilizer:"NPK 15-15-15",rate:"100 kg/ha",yield:2.5,priority:"high",months:[5,6]},
+      {name:"Millet",variety:"SOSAT-C88",soil:"Sandy/Entisol",minPH:5.0,maxPH:7.0,minRain:350,maxRain:750,minTemp:26,maxTemp:40,fertilizer:"Urea microdose",rate:"25–50 kg/ha",yield:1.2,priority:"high",months:[5,6]},
+      {name:"Groundnut",variety:"SAMNUT 26",soil:"Sandy loam",minPH:5.5,maxPH:7.0,minRain:500,maxRain:1000,minTemp:26,maxTemp:36,fertilizer:"SSP",rate:"150 kg/ha SSP",yield:1.5,priority:"med",months:[5,6]},
+      {name:"Sesame",variety:"Yandev 55",soil:"Sandy loam",minPH:5.5,maxPH:7.5,minRain:500,maxRain:1000,minTemp:26,maxTemp:38,fertilizer:"Low NPK",rate:"100 kg/ha NPK",yield:0.8,priority:"med",months:[6,7]}
+    ]
+  }
+};
+
+// Monthly rainfall patterns (same as original)
+const rainfallPattern = {
+  "Sudan Savanna": [2,3,10,30,70,100,130,140,100,50,10,3],
+  "Sudan / N. Guinea Savanna": [3,5,15,45,90,120,140,150,110,60,15,4],
+  "Northern Guinea Savanna": [5,10,25,65,120,155,165,180,150,80,20,8],
+  "Southern Guinea Savanna": [8,15,40,90,145,175,180,195,175,110,35,12],
+  "Peri-urban / Riverine": [10,15,45,95,150,175,185,200,180,115,40,15],
+  "Riverine / N. Guinea Savanna": [8,12,35,80,140,165,170,185,160,95,30,10],
+  "Urban Fringe": [8,12,30,80,130,160,165,175,160,90,28,10]
+};
+
+const monthNames = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const monthFull = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+
+function getPlantingStatus(lgaData, month) {
+  const inS1 = lgaData.season1.includes(month);
+  const inS2 = lgaData.season2.includes(month);
+  const dryOK = lgaData.drySeasonCrops.length > 0 && (month >= 11 || month <= 2);
+  if(inS1) return {status:"optimal", label:"🟢 Season 1 — Optimal Planting Window"};
+  if(inS2) return {status:"optimal", label:"🟢 Season 2 — Optimal Planting Window"};
+  const preS1 = lgaData.season1.map(x => x===1?12:x-1);
+  const preS2 = lgaData.season2.map(x => x===1?12:x-1);
+  if(preS1.includes(month) || preS2.includes(month)) return {status:"prepare", label:"🟡 Prepare Now — Planting begins next month"};
+  if(dryOK) return {status:"drySeason", label:"🔵 Dry Season — Irrigated crops only"};
+  return {status:"offSeason", label:"🔴 Off-Season — Land preparation / post-harvest"};
+}
+
+function getRainfallForZone(zone) {
+  return rainfallPattern[zone] || rainfallPattern["Northern Guinea Savanna"];
+}
+
+// Prices for yield estimate
+const prices = {
+  Rice:650000, Maize:280000, Cassava:90000, Yam:250000, Soybean:450000,
+  Tomato:200000, Onion:300000, Groundnut:500000, Sorghum:200000, Cowpea:700000,
+  Millet:180000, Cotton:600000, Sugarcane:30000, Sesame:800000,
+  "Sweet Potato":150000, "Leafy Vegetables":120000
+};
+
+// Render advice cards (identical to original HTML but uses incoming climate data)
+function renderAdvice(lgaName, climateData) {
+  const lga = cropDB[lgaName];
+  if (!lga) {
+    document.getElementById("results").innerHTML = `<div class="panel"><div class="card-body"><div class="alert-box alert-warn">❌ LGA data not found.</div></div></div>`;
+    return;
+  }
+
+  const month = parseInt(document.getElementById("month").value);
+  const farmSize = parseFloat(document.getElementById("farm-size").value);
+  const soil = document.getElementById("soil").value;
+  const water = document.getElementById("water").value;
+  const goal = document.getElementById("goal").value;
+  const concern = document.getElementById("concern").value;
+  const chkPlant = document.getElementById("chk-plant").checked;
+  const chkCrop = document.getElementById("chk-crop").checked;
+  const chkFert = document.getElementById("chk-fert").checked;
+  const chkRisk = document.getElementById("chk-risk").checked;
+  const chkYield = document.getElementById("chk-yield").checked;
+
+  // Use climate data from map if available, otherwise fallback to LGA averages
+  const annualRain = climateData?.rainfall || (lga.rainfall[0] + lga.rainfall[1])/2;
+  const temp_c = climateData?.temperature || 28;
+  const soilTypeFromMap = climateData?.soilType;
+  const soilPhFromMap = climateData?.soilPh;
+  const effectiveSoil = (soil === "unknown" && soilTypeFromMap) ? soilTypeFromMap : soil;
+  const effectivePh = (soil === "unknown" && soilPhFromMap) ? soilPhFromMap : null;
+
+  const rainfallArr = getRainfallForZone(lga.zone);
+  const currentRain = rainfallArr[month-1];
+  const plantStatus = getPlantingStatus(lga, month);
+
+  // Build HTML (same as original)
+  let html = "";
+
+  // Card 1: Planting Status
+  const statusColors = {optimal:"#dcfce7", prepare:"#fef9c3", drySeason:"#dbeafe", offSeason:"#fee2e2"};
+  const statusTextColors = {optimal:"#166534", prepare:"#854d0e", drySeason:"#1e3a5f", offSeason:"#991b1b"};
+  html += `<div class="result-card" style="animation-delay:.05s">
+    <div class="card-header">
+      <div class="card-icon" style="background:${statusColors[plantStatus.status]}">📅</div>
+      <div><div class="card-title">Planting Status — ${monthFull[month-1]}</div>
+      <div class="card-sub">${lgaName} · ${lga.zone}</div></div>
+    </div>
+    <div class="card-body">
+      <div class="alert-box" style="background:${statusColors[plantStatus.status]};border-color:${statusTextColors[plantStatus.status]}40;color:${statusTextColors[plantStatus.status]}">
+        <span class="icon">🌱</span><span><strong>${plantStatus.label}</strong></span>
+      </div>`;
+
+  if (chkPlant) {
+    html += `<div class="section-label">Monthly Rainfall Pattern (mm)</div>
+      <div class="cal-grid">`;
+    monthNames.forEach((_,i) => html+=`<div class="cal-month">${monthNames[i]}</div>`);
+    rainfallArr.forEach((r,i) => {
+      const h = Math.round((r/Math.max(...rainfallArr))*100);
+      const isNow = (i+1)===month;
+      const inS1 = lga.season1.includes(i+1);
+      const inS2 = lga.season2.includes(i+1);
+      const isDry = lga.drySeasonCrops.length>0 && (i>=10 || i<=1);
+      let bg = "#e5e7eb";
+      if(isNow) bg="#c8860a";
+      else if(inS1) bg="#2d6a1f";
+      else if(inS2) bg="#4a9eca";
+      else if(isDry) bg="#7ab648";
+      html+=`<div class="cal-bar" style="background:${bg};height:${Math.max(h*0.3,4)}px" title="${monthNames[i]}: ~${r}mm"></div>`;
+    });
+    html+=`</div><div class="cal-legend">
+      <div class="leg-item"><div class="leg-dot" style="background:#c8860a"></div>Current Month</div>
+      <div class="leg-item"><div class="leg-dot" style="background:#2d6a1f"></div>Season 1</div>
+      ${lga.season2.length>0?`<div class="leg-item"><div class="leg-dot" style="background:#4a9eca"></div>Season 2</div>`:""}
+      ${lga.drySeasonCrops.length>0?`<div class="leg-item"><div class="leg-dot" style="background:#7ab648"></div>Dry Season Crops</div>`:""}
+      <div class="leg-item"><div class="leg-dot" style="background:#e5e7eb"></div>Off-Season</div>
+    </div>
+    <div style="margin-top:12px;font-size:.82rem;color:var(--sub)">
+      Annual rainfall: ~${annualRain.toFixed(0)}mm &nbsp;·&nbsp; This month: ~${currentRain}mm
+    </div>`;
+  }
+  html += `</div></div>`;
+
+  // Card 2: Crop Recommendations
+  if (chkCrop) {
+    html += `<div class="result-card" style="animation-delay:.1s">
+      <div class="card-header">
+        <div class="card-icon" style="background:#dcfce7">🌱</div>
+        <div><div class="card-title">Recommended Crops</div><div class="card-sub">Sorted by suitability for ${lgaName}</div></div>
+      </div>
+      <div class="card-body"><div class="crop-grid">`;
+    lga.crops.forEach(c => {
+      const soilMatch = effectiveSoil==="unknown" || c.soil.toLowerCase().includes(effectiveSoil.toLowerCase());
+      const pClass = c.priority==="high"?"p-high":c.priority==="med"?"p-med":"p-low";
+      const pLabel = c.priority==="high"?"✓ Highly Suitable":c.priority==="med"?"◎ Suitable":"◇ Marginal";
+      html+=`<div class="crop-tile" style="${!soilMatch?'opacity:.65':''}">
+        <span class="priority-badge ${pClass}">${pLabel}</span>
+        <div class="crop-name">${c.name}</div>
+        <div class="crop-variety">${c.variety}</div>
+        <div class="crop-yield">↑ ${c.yield} t/ha potential</div>
+        <div class="crop-fert">🧪 ${c.fertilizer}</div>
+        <div style="font-size:.72rem;color:var(--sub);margin-top:4px">pH: ${c.minPH}–${c.maxPH} · Rain: ${c.minRain}–${c.maxRain}mm</div>
+        <div style="font-size:.72rem;color:var(--sky);margin-top:2px">🗓 Plant: ${c.months.map(m=>monthNames[m-1]).join(", ")}</div>
+      </div>`;
+    });
+    html+=`</div>`;
+    if(lga.drySeasonCrops.length>0 && water!=="rainfed") {
+      html+=`<div class="alert-box alert-info" style="margin-top:14px">
+        <span class="icon">💧</span>
+        <span><strong>Dry Season Options (with irrigation):</strong> ${lga.drySeasonCrops.join(", ")} — November to February</span>
+      </div>`;
+    }
+    html += `</div></div>`;
+  }
+
+  // Card 3: Fertilizer Plan
+  if (chkFert) {
+    html += `<div class="result-card" style="animation-delay:.15s">
+      <div class="card-header">
+        <div class="card-icon" style="background:#fef3c7">🧪</div>
+        <div><div class="card-title">Fertilizer Plan</div><div class="card-sub">Per hectare recommendations for ${lgaName}</div></div>
+      </div>
+      <div class="card-body"><div class="section-label">By Crop</div>`;
+    lga.crops.slice(0,3).forEach(c => {
+      html+=`<div style="padding:10px 0;border-bottom:1px solid var(--parchment)">
+        <div style="font-weight:700;font-size:.9rem">${c.name} <span style="font-weight:400;color:var(--sub);font-size:.8rem">(${c.variety})</span></div>
+        <div style="font-size:.83rem;margin-top:4px;color:var(--clay)">📦 ${c.fertilizer} — <em>${c.rate}</em></div>
+        <div style="font-size:.78rem;color:var(--sub);margin-top:2px">For ${farmSize} ha: apply proportionally · pH target: ${c.minPH}–${c.maxPH}</div>
+      </div>`;
+    });
+    const soilTip = (effectiveSoil==="Ultisol" || (effectiveSoil==="unknown" && lga.soilTypes.includes("Ultisol"))) ?
+      "⚠️ Ultisol soils are leached and acidic — apply lime (1–2 t/ha) before fertilizer to raise pH." :
+      effectiveSoil==="Fluvisol" ? "✅ Fluvisol (alluvial) soils are naturally fertile — reduce basal NPK by 20%." :
+      effectiveSoil==="Entisol" ? "⚠️ Sandy Entisol soils have low retention — split fertilizer into 3 applications." :
+      "ℹ️ Alfisol soils respond well to balanced NPK. Organic matter additions improve water retention.";
+    html+=`<div class="alert-box alert-warn" style="margin-top:14px"><span class="icon">🌍</span><span>${soilTip}</span></div></div></div>`;
+  }
+
+  // Card 4: Climate Risk
+  if (chkRisk) {
+    const isNorth = ["Baruten","Kaiama","Kaima"].includes(lgaName);
+    const isRiverineZone = ["Patigi","Edu"].includes(lgaName);
+    const droughtRisk = isNorth ? 85 : isRiverineZone ? 30 : 45;
+    const floodRisk = isRiverineZone ? 80 : isNorth ? 10 : 30;
+    const soilDegRisk = ["Oke-Ero","Isin"].includes(lgaName) ? 65 : 40;
+    const pestRisk = (month>=5 && month<=9) ? 70 : 35;
+    html += `<div class="result-card" style="animation-delay:.2s">
+      <div class="card-header">
+        <div class="card-icon" style="background:#fee2e2">⚠️</div>
+        <div><div class="card-title">Climate Risk Assessment</div><div class="card-sub">${lgaName} — ${monthFull[month-1]} conditions</div></div>
+      </div>
+      <div class="card-body"><div class="section-label">Risk Levels</div>`;
+    const risks = [
+      {label:"Drought Risk", val:droughtRisk, color:droughtRisk>60?"#ef4444":droughtRisk>35?"#f59e0b":"#4ade80"},
+      {label:"Flood Risk", val:floodRisk, color:floodRisk>60?"#ef4444":floodRisk>35?"#f59e0b":"#4ade80"},
+      {label:"Soil Degradation", val:soilDegRisk, color:soilDegRisk>60?"#ef4444":soilDegRisk>35?"#f59e0b":"#4ade80"},
+      {label:"Pest Pressure", val:pestRisk, color:pestRisk>60?"#ef4444":pestRisk>35?"#f59e0b":"#4ade80"}
+    ];
+    risks.forEach(r => {
+      html+=`<div class="risk-row"><div class="risk-label">${r.label}</div>
+        <div class="risk-bar-wrap"><div class="risk-bar" style="width:${r.val}%;background:${r.color}"></div></div>
+        <div class="risk-val" style="color:${r.color}">${r.val}%</div></div>`;
+    });
+    if(isRiverineZone) html+=`<div class="alert-box alert-warn" style="margin-top:12px"><span class="icon">🌊</span><span><strong>Flood Plain Alert:</strong> ${lgaName} sits on the Niger River flood plain. Avoid planting in low-lying areas June–September. Use flood-tolerant rice varieties.</span></div>`;
+    if(isNorth) html+=`<div class="alert-box alert-warn" style="margin-top:12px"><span class="icon">☀️</span><span><strong>Drought Zone:</strong> ${lgaName} receives less than 900mm/year. Always use early-maturing varieties and consider mulching to conserve moisture.</span></div>`;
+    html += `</div></div>`;
+  }
+
+  // Card 5: Rule‑based AI Advice (no external API)
+  const concernText = concern !== "none" ? ` The farmer reported: ${concern}.` : "";
+  let smartAdvice = `Based on current conditions in ${lgaName} (${lga.zone}), ${plantStatus.label.toLowerCase()}. `;
+  smartAdvice += `Rainfall this month is ~${currentRain}mm, annual ~${annualRain.toFixed(0)}mm. `;
+  const topCrop = lga.crops[0];
+  smartAdvice += `Top recommended crop: ${topCrop.name} (${topCrop.variety}). `;
+  if(concern === "drought") smartAdvice += `Given drought risk, plant early-maturing varieties and apply mulch to retain soil moisture. `;
+  else if(concern === "flooding") smartAdvice += `Avoid low-lying fields; consider raised beds or flood-tolerant rice. `;
+  else if(concern === "soil_acidity") smartAdvice += `Apply agricultural lime 2–3 months before planting to raise pH. `;
+  else smartAdvice += `Ensure timely weeding and use recommended fertilizer rates for optimal yields. `;
+  smartAdvice += `For your ${farmSize} ha farm, start land preparation now if soil moisture permits.`;
+
+  html += `<div class="result-card" style="animation-delay:.25s">
+    <div class="card-header">
+      <div class="card-icon" style="background:linear-gradient(135deg,#dbeafe,#dcfce7)">🤖</div>
+      <div><div class="card-title">Smart Farming Advice</div><div class="card-sub">Personalised for your farm</div></div>
+    </div>
+    <div class="card-body"><div class="ai-text">${smartAdvice}</div></div>
+  </div>`;
+
+  // Card 6: Yield Estimate
+  if (chkYield) {
+    html += `<div class="result-card" style="animation-delay:.3s">
+      <div class="card-header">
+        <div class="card-icon" style="background:#dcfce7">📈</div>
+        <div><div class="card-title">Yield & Revenue Estimate</div><div class="card-sub">Based on ${farmSize} ha farm in ${lgaName}</div></div>
+      </div>
+      <div class="card-body"><div class="section-label">Top 3 Crops by Potential Revenue</div>
+      <div style="overflow-x:auto"><table>
+        <tr style="background:var(--earth);color:#fff">
+          <th style="padding:10px 12px;text-align:left">Crop</th>
+          <th style="padding:10px 12px;text-align:right">Yield/ha</th>
+          <th style="padding:10px 12px;text-align:right">Total Yield</th>
+          <th style="padding:10px 12px;text-align:right">Est. Revenue (₦)</th>
+        </tr>`;
+    lga.crops.slice(0,3).forEach((c,i) => {
+      const totalYield = (c.yield * farmSize).toFixed(1);
+      const priceKey = Object.keys(prices).find(p => c.name.toLowerCase().includes(p.toLowerCase())) || "Maize";
+      const revenue = Math.round(c.yield * farmSize * (prices[priceKey] || 200000));
+      html+=`<tr style="background:${i%2===0?'var(--mist)':'white'}">
+        <td style="padding:9px 12px;font-weight:600">${c.name}</td>
+        <td style="padding:9px 12px;text-align:right;font-family:'DM Mono',monospace">${c.yield} t</td>
+        <td style="padding:9px 12px;text-align:right;font-family:'DM Mono',monospace">${totalYield} t</td>
+        <td style="padding:9px 12px;text-align:right;font-family:'DM Mono',monospace;color:var(--green);font-weight:700">₦${revenue.toLocaleString()}</td>
+      </tr>`;
+    });
+    html+=`</table></div><div style="font-size:.75rem;color:var(--sub);margin-top:10px">* Revenue estimates based on average Kwara market prices. Actual prices vary by season and location.</div></div></div>`;
+  }
+
+  document.getElementById("results").innerHTML = html;
+}
+
+// Listen for messages from the GEE iframe (postMessage)
+window.addEventListener("message", function(event) {
+  if (event.data && event.data.type === "climateData") {
+    const climate = {
+      rainfall: event.data.rainfall,
+      temperature: event.data.temperature,
+      soilType: event.data.soilType,
+      soilPh: event.data.soilPh,
+      lga: event.data.lga
+    };
+    // Update LGA dropdown to match clicked location
+    if (climate.lga) {
+      const lgaSelect = document.getElementById("lga");
+      const option = Array.from(lgaSelect.options).find(opt => opt.value === climate.lga);
+      if (option) lgaSelect.value = climate.lga;
+    }
+    // Use the clicked LGA (or fallback to selected LGA)
+    const lgaName = climate.lga || document.getElementById("lga").value;
+    if (lgaName && cropDB[lgaName]) {
+      renderAdvice(lgaName, climate);
+    } else if (lgaName) {
+      renderAdvice(lgaName, climate); // will show "LGA data not found"
+    }
+  }
+});
+
+// Manual button: use LGA dropdown without map click
+document.getElementById("manual-advise-btn").addEventListener("click", function() {
+  const lgaName = document.getElementById("lga").value;
+  if (!lgaName) { alert("Please select an LGA."); return; }
+  renderAdvice(lgaName, null);
+});
+
+// Set current month on load
+document.addEventListener("DOMContentLoaded", () => {
+  const m = new Date().getMonth() + 1;
+  document.getElementById("month").value = m;
+});
+</script>
+</body>
+</html>
